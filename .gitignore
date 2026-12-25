@@ -1,0 +1,13 @@
+# Maven build output
+target/
+
+# Local H2 database files (may contain personal financial data)
+data/
+*.mv.db
+*.trace.db
+
+# IDE / OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Monthly Budget & Logging Hub</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-light">
+
+<div class="container my-4">
+    <!-- Navigation Bar -->
+    <nav class="nav nav-pills nav-fill mb-4 bg-white p-2 rounded shadow-sm border">
+        <a class="nav-link active fw-bold" href="/">📅 Monthly Tracker & Entry Logging</a>
+        <a class="nav-link fw-bold text-secondary" href="/annual">📊 Annual Reporting & Advisory</a>
+    </nav>
+
+    <!-- Workspace Controls Panel -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card p-3 shadow-sm border-0 h-100 justify-content-center">
+                <form method="get" action="/" class="row g-2 align-items-center">
+                    <div class="col-auto">
+                        <label class="form-label fw-bold mb-0">Statement Period:</label>
+                    </div>
+                    <div class="col-auto">
+                        <select name="year" class="form-select form-select-sm">
+                            <option th:value="2026" th:selected="${selectedYear == 2026}">2026</option>
+                            <option th:value="2025" th:selected="${selectedYear == 2025}">2025</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <select name="month" class="form-select form-select-sm">
+                            <option th:each="m : ${#numbers.sequence(1,12)}" th:value="${m}" th:text="${m}" th:selected="${selectedMonth == m}"></option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-sm btn-primary" type="submit">Load Data</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card p-3 shadow-sm border-0 h-100 justify-content-center bg-white border-start border-primary border-3">
+                <form method="post" action="/salary" class="row g-2 align-items-center">
+                    <input type="hidden" name="year" th:value="${selectedYear}" />
+                    <input type="hidden" name="month" th:value="${selectedMonth}" />
+                    <div class="col-auto">
+                        <label class="form-label fw-bold mb-0">Set Monthly Salary Received:</label>
+                    </div>
+                    <div class="col-auto">
+                        <input type="number" step="0.01" name="salaryAmount" th:value="${monthlySalary}" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-sm btn-success" type="submit">Update Salary</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core Metrics Matrix -->
+    <div class="row text-center mb-4 g-3">
+        <div class="col-md-4 shadow-sm p-1">
+            <div class="card p-3 border-0 bg-white text-dark border-start border-primary border-4">
+                <h6>Monthly Salary Pool</h6>
+                <h4 th:text="'₹' + ${monthlySalary}">₹0.00</h4>
+            </div>
+        </div>
+        <div class="col-md-2 shadow-sm p-1">
+            <div class="card p-3 border-0 bg-white text-danger border-start border-danger border-4">
+                <h6>General Expenses</h6>
+                <h4 th:text="'₹' + ${totalExpenses}">₹0.00</h4>
+            </div>
+        </div>
+        <div class="col-md-2 shadow-sm p-1">
+            <div class="card p-3 border-0 bg-white text-success border-start border-success border-4">
+                <h6>Investments Logged</h6>
+                <h4 th:text="'₹' + ${totalInvestments}">₹0.00</h4>
+            </div>
+        </div>
+        <div class="col-md-2 shadow-sm p-1">
+            <div class="card p-3 border-0 bg-white text-warning border-start border-warning border-4">
+                <h6>Loan Tracks (EMI)</h6>
+                <h4 th:text="'₹' + ${totalLoanPayments + totalLoanRepayments}">₹0.00</h4>
+            </div>
+        </div>
+        <div class="col-md-2 shadow-sm p-1">
+            <div class="card p-3 border-0 bg-white text-secondary border-start border-dark border-4">
+                <h6>Action Pending</h6>
+                <h4 th:text="'₹' + ${totalPending}">₹0.00</h4>
+            </div>
+        </div>
+    </div>
+
+    <!-- Monthly Chart & Quick Insight -->
+    <div class="row mb-4 g-3">
+        <div class="col-md-6">
+            <div class="card p-4 shadow-sm border-0 h-100">
+                <h5 class="card-title text-secondary mb-3">📊 Monthly Outflow Breakdowns</h5>
+                <div class="row align-items-center h-100">
+                    <div class="col-sm-6 text-center">
+                        <div class="chart-container mx-auto" style="position: relative; height:180px; width:180px">
+                            <canvas id="ratioChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <ul class="list-group list-group-flush small fw-bold">
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0 border-0 py-1">
+                                <span><span class="badge bg-danger me-2" style="width: 12px; height: 12px; display:inline-block; padding:0;"> </span> Expenses</span>
+                                <span class="text-secondary" th:text="${totalExpenses + totalInvestments + totalLoanPayments + totalLoanRepayments > 0} ? ${#numbers.formatDecimal(totalExpenses / (totalExpenses + totalInvestments + totalLoanPayments + totalLoanRepayments) * 100, 1, 1)} + '%' : '0.0%'"></span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0 border-0 py-1">
+                                <span><span class="badge bg-success me-2" style="width: 12px; height: 12px; display:inline-block; padding:0;"> </span> Investments</span>
+                                <span class="text-secondary" th:text="${totalExpenses + totalInvestments + totalLoanPayments + totalLoanRepayments > 0} ? ${#numbers.formatDecimal(totalInvestments / (totalExpenses + totalInvestments + totalLoanPayments + totalLoanRepayments) * 100, 1, 1)} + '%' : '0.0%'"></span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0 border-0 py-1">
+                                <span><span class="badge bg-warning me-2" style="width: 12px; height: 12px; display:inline-block; padding:0;"> </span> Loan Payments</span>
+                                <span class="text-secondary" th:text="${totalExpenses + totalInvestments + totalLoanPayments + totalLoanRepayments > 0} ? ${#numbers.formatDecimal(totalLoanPayments / (totalExpenses + totalInvestments + totalLoanPayments + totalLoanRepayments) * 100, 1, 1)} + '%' : '0.0%'"></span>
+                            </li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0 border-0 py-1">
+                                <span><span class="badge bg-info me-2" style="width: 12px; height: 12px; display:inline-block; padding:0;"> </span> Loan Repayments</span>
+                                <span class="text-secondary" th:text="${totalExpenses + totalInvestments + totalLoanPayments + totalLoanRepayments > 0} ? ${#numbers.formatDecimal(totalLoanRepayments / (totalExpenses + totalInvestments + totalLoanPayments + totalLoanRepayments) * 100, 1, 1)} + '%' : '0.0%'"></span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card p-4 shadow-sm border-0 h-100 bg-dark text-white">
+                <h5 class="text-info">💡 Monthly Engine Parameters</h5>
+                <p class="mt-3 fs-5" th:text="${insight}"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Entry Input Form -->
+    <div th:class="${newRecord.id != null} ? 'card p-4 mb-4 shadow border border-primary border-2' : 'card p-4 mb-4 shadow-sm border-0'">
+        <h5 class="mb-3 text-secondary" th:text="${newRecord.id != null} ? '✏️ Modify Log Entry Fields' : 'Log Entry Tracking'">Log Entry Tracking</h5>
+        <form th:action="@{/add}" th:object="${newRecord}" method="post" class="row g-3">
+            <input type="hidden" th:field="*{id}" />
+
+            <div class="col-md-3">
+                <select th:field="*{expenseName}" class="form-select" required>
+                    <option value="" disabled th:selected="${newRecord.expenseName == null || newRecord.expenseName == ''}">Select Item Description</option>
+                    <option value="Sirocco Grande HL">Sirocco Grande HL</option>
+                    <option value="LIC">LIC</option>
+                    <option value="NPS">NPS</option>
+                    <option value="IDBI LIC Policy">IDBI LIC Policy</option>
+                    <option value="Tata AIA Term Insurance">Tata AIA Term Insurance</option>
+                    <option value="Tata AIA Loksh Policy">Tata AIA Loksh Policy</option>
+                    <option value="Loksh Index Fund">Loksh Index Fund</option>
+                    <option value="Bandhan ELSS">Bandhan ELSS</option>
+                    <option value="PPF">PPF</option>
+                    <option value="Monthly Contribution">Monthly Contribution</option>
+                    <option value="HDFC Smart Pension Plan">HDFC Smart Pension Plan</option>
+                    <option value="APY">APY</option>
+                    <option value="ICICI CC Bill">ICICI CC Bill</option>
+                    <option value="IndusInd CC Bill">IndusInd CC Bill</option>
+                    <option value="Loksh Monthly Account Transfer">Loksh Monthly Account Transfer</option>
+                    <option value="Sirocco Grande Maintenance">Sirocco Grande Maintenance</option>
+                    <option value="Sirocco Grande HL Repay">Sirocco Grande HL Repay</option>
+                    <option value="MISC">MISC</option>
+                    <option value="M45 Plot Loan">M45 Plot Loan</option>
+                    <option value="Personal Expense">Personal Expense</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <input type="number" step="0.01" th:field="*{amount}" class="form-control" placeholder="Amount (₹)" required />
+            </div>
+            <div class="col-md-2">
+                <input type="text" th:field="*{bank}" class="form-control" placeholder="Bank (e.g., SBI)" />
+            </div>
+            <div class="col-md-2">
+                <select th:field="*{type}" class="form-select">
+                    <option value="Expense">Expense</option>
+                    <option value="Investment">Investment</option>
+                    <option value="Loan Payment">Loan Payment</option>
+                    <option value="Loan Repayment">Loan Repayment</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select th:field="*{status}" class="form-select">
+                    <option value="Done">Done</option>
+                    <option value="Auto">Auto</option>
+                    <option value="Pending">Pending</option>
+                    <option value="NA">NA</option>
+                </select>
+            </div>
+            <div class="col-md-5">
+                <input type="text" th:field="*{fundName}" class="form-control" placeholder="Target Mutual Fund/SIP Destination Label (Optional)" />
+            </div>
+            <div class="col-md-3">
+                <input type="month" name="customDate" th:value="${newRecord.recordDate != null ? #temporals.format(newRecord.recordDate, 'yyyy-MM') : ''}" class="form-control" required />
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" th:class="${newRecord.id != null} ? 'btn btn-primary flex-grow-1' : 'btn btn-success flex-grow-1'"
+                        th:text="${newRecord.id != null} ? 'Update Entry' : 'Log Entry'"></button>
+                <a th:if="${newRecord.id != null}" th:href="@{/(year=${selectedYear}, month=${selectedMonth})}" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Monthly Ledger Table View -->
+    <div class="card p-4 shadow-sm border-0">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-3">
+                <h5 class="text-secondary m-0">Statement Listing View</h5>
+                <form method="post" action="/copy-previous" class="d-inline">
+                    <input type="hidden" name="year" th:value="${selectedYear}" />
+                    <input type="hidden" name="month" th:value="${selectedMonth}" />
+                    <button type="submit" class="btn btn-outline-secondary btn-sm"
+                            onclick="return confirm('Copy all expenses, investments, and salary baseline from the previous month?');">
+                        📋 Copy Previous Month
+                    </button>
+                </form>
+            </div>
+
+            <div class="p-2 px-3 rounded-2 shadow-sm d-flex align-items-center gap-3 bg-white border">
+                <span class="text-muted fw-bold small">MONTHLY BALANCE MATRIX:</span>
+                <span class="fw-bold text-dark">Salary Pool: <span th:text="'₹' + ${monthlySalary}"></span></span>
+                <span th:class="${remainingSalary >= 0} ? 'fw-bold text-success' : 'fw-bold text-danger'">
+                    Remaining Runway: <span th:text="'₹' + ${remainingSalary}"></span>
+                </span>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                <tr>
+                    <th>Item Description</th>
+                    <th>Amount</th>
+                    <th>Bank Origin</th>
+                    <th>Classification</th>
+                    <th>Status</th>
+                    <th>Associated Fund Allocation</th>
+                    <th>Action Handles</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="rec : ${records}" th:classappend="${newRecord.id == rec.id} ? 'table-primary' : ''">
+                    <td class="fw-bold" th:text="${rec.expenseName}"></td>
+                    <td th:text="'₹' + ${rec.amount}"></td>
+                    <td th:text="${rec.bank}"></td>
+                    <td>
+                            <span th:text="${rec.type}"
+                                  th:class="${rec.type == 'Investment'} ? 'badge bg-success' :
+                                           (${rec.type == 'Loan Payment'} ? 'badge bg-warning text-dark' :
+                                           (${rec.type == 'Loan Repayment'} ? 'badge bg-info text-dark' : 'badge bg-secondary'))">
+                            </span>
+                    </td>
+                    <!-- Status Badges with Different Shades of Green for 'Done' and 'Auto' -->
+                    <td>
+                            <span th:if="${rec.status == 'Done'}" class="badge text-white px-2 py-1" style="background-color: #15803d; border: 1px solid #166534;">
+                                ✓ Done
+                            </span>
+                        <span th:if="${rec.status == 'Auto'}" class="badge text-dark px-2 py-1" style="background-color: #86efac; border: 1px solid #4ade80;">
+                                ⚡ Auto
+                            </span>
+                        <span th:if="${rec.status == 'Pending'}" class="badge bg-warning text-dark px-2 py-1">
+                                ⏳ Pending
+                            </span>
+                        <span th:if="${rec.status != 'Done' && rec.status != 'Auto' && rec.status != 'Pending'}" class="badge bg-secondary px-2 py-1" th:text="${rec.status}">
+                            </span>
+                    </td>
+                    <td class="text-muted" th:text="${rec.fundName ?: '-'}"></td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <a th:href="@{/(year=${selectedYear}, month=${selectedMonth}, editId=${rec.id})}" class="btn btn-outline-primary">Edit</a>
+                            <a th:href="@{/delete/{id}(id=${rec.id})}" class="btn btn-outline-danger">Remove</a>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(records)}">
+                    <td colspan="7" class="text-center text-muted py-4">
+                        <div>No logged items registered for this chosen calculation timeframe.</div>
+                        <form method="post" action="/copy-previous" class="d-inline-block mt-2">
+                            <input type="hidden" name="year" th:value="${selectedYear}" />
+                            <input type="hidden" name="month" th:value="${selectedMonth}" />
+                            <button type="submit" class="btn btn-sm btn-outline-primary">
+                                📋 Copy Entries from Previous Month
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    const ctx = document.getElementById('ratioChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Expenses', 'Investments', 'Loan Payments', 'Loan Repayments'],
+            datasets: [{
+                data: [[${ {totalExpenses, totalInvestments, totalLoanPayments, totalLoanRepayments} }]],
+    backgroundColor: ['#dc3545', '#198754', '#ffc107', '#0dcaf0'],
+        hoverOffset: 4
+    }]
+    },
+    options: {
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        const value = context.raw || 0;
+                        const total = context.dataset.data.reduce((sum, val) => sum + val, 0);
+                        const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                        return ` ${context.label}: ₹${value.toLocaleString('en-IN')} (${percentage}%)`;
+                    }
+                }
+            }
+        }
+    }
+    });
+</script>
+</body>
+</html>
