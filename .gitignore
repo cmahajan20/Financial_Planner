@@ -11,3 +11,9 @@ data/
 *.iml
 .vscode/
 .DS_Store
+
+# Hosted web app dependencies and build output
+web/node_modules/
+web/dist/
+.env*
+

@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "FinancialRecord": {
+      "title": "Financial Record",
+      "description": "A single monthly budget entry representing an expense, investment, loan payment, or loan repayment owned by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this record.",
+          "maxLength": 128
+        },
+        "expenseName": {
+          "type": "string",
+          "description": "Item or transaction description.",
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive monetary amount in INR."
+        },
+        "bank": {
+          "type": "string",
+          "description": "Optional bank or account origin label.",
+          "maxLength": 60
+        },
+        "type": {
+          "type": "string",
+          "description": "Record classification.",
+          "enum": ["Expense", "Investment", "Loan Payment", "Loan Repayment"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Payment or completion status.",
+          "enum": ["Done", "Auto", "Pending", "NA"]
+        },
+        "fundName": {
+          "type": "string",
+          "description": "Optional target mutual fund or SIP destination label.",
+          "maxLength": 120
+        },
+        "budgetYear": {
+          "type": "integer",
+          "description": "Calendar year between 2000 and 2100."
+        },
+        "budgetMonth": {
+          "type": "integer",
+          "description": "Calendar month between 1 and 12."
+        },
+        "recordDate": {
+          "type": "string",
+          "description": "Normalized month date string formatted as YYYY-MM-01.",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-01$"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server timestamp when the record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server timestamp when the record was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "expenseName",
+        "amount",
+        "bank",
+        "type",
+        "status",
+        "fundName",
+        "budgetYear",
+        "budgetMonth",
+        "recordDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MonthlySalary": {
+      "title": "Monthly Salary",
+      "description": "Monthly income baseline for a specific year and month, keyed as {ownerId}_{year}_{month}.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this salary baseline.",
+          "maxLength": 128
+        },
+        "budgetYear": {
+          "type": "integer",
+          "description": "Calendar year between 2000 and 2100."
+        },
+        "budgetMonth": {
+          "type": "integer",
+          "description": "Calendar month between 1 and 12."
+        },
+        "salaryAmount": {
+          "type": "number",
+          "description": "Non-negative monthly salary amount in INR."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server timestamp when the salary baseline was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "budgetYear",
+        "budgetMonth",
+        "salaryAmount",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/records/{recordId}": {
+      "schema": "FinancialRecord",
+      "description": "Private financial entries scoped strictly to ownerId."
+    },
+    "/salaries/{salaryId}": {
+      "schema": "MonthlySalary",
+      "description": "Private monthly salary baselines keyed deterministically as {ownerId}_{year}_{month} and scoped strictly to ownerId."
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyDZJYvXY4w6xY_fj5Kj7IIJs_exyvQ7THU",
+  "appId": "1:232185394592:web:0ad3454317fb725f39a0c5",
+  "authDomain": "analytical-mechanism-k3zd3.firebaseapp.com",
+  "messagingSenderId": "232185394592",
+  "projectId": "analytical-mechanism-k3zd3",
+  "projectNumber": "232185394592",
+  "storageBucket": "analytical-mechanism-k3zd3.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "budget-tracker-db"
+}

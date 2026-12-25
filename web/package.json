@@ -1,0 +1,19 @@
+{
+  "name": "financial-planner-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "chart.js": "^4.4.7",
+    "firebase": "^11.4.0",
+    "vite": "^6.2.0"
+  }
+}

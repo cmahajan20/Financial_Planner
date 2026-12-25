@@ -1,0 +1,155 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   Collection /records/{recordId} -> Private financial entries (Expense, Investment, Loan Payment, Loan Repayment).
+//     Fields:
+//       ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//       expenseName: string (required, size 1..120)
+//       amount: number (required, > 0 and <= 1000000000)
+//       bank: string (required, size 0..60)
+//       type: string (required, enum: 'Expense' | 'Investment' | 'Loan Payment' | 'Loan Repayment')
+//       status: string (required, enum: 'Done' | 'Auto' | 'Pending' | 'NA')
+//       fundName: string (required, size 0..120)
+//       budgetYear: int (required, 2000..2100)
+//       budgetMonth: int (required, 1..12)
+//       recordDate: string (required, regex 'YYYY-MM-01' matching budgetYear and budgetMonth)
+//       createdAt: timestamp (required, immutable, == request.time on create)
+//       updatedAt: timestamp (required, == request.time on create/update)
+//
+//   Collection /salaries/{salaryId} -> Private monthly salary baselines keyed as {ownerId}_{budgetYear}_{budgetMonth}.
+//     Fields:
+//       ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//       budgetYear: int (required, immutable, 2000..2100)
+//       budgetMonth: int (required, immutable, 1..12)
+//       salaryAmount: number (required, >= 0 and <= 1000000000)
+//       updatedAt: timestamp (required, == request.time on create/update)
+//
+// Access Matrix:
+//   /records/{recordId}
+//     get, list: owner only (resource.data.ownerId == request.auth.uid)
+//     create: authenticated owner (request.resource.data.ownerId == request.auth.uid, valid schema + server timestamps)
+//     update: owner only (mutable: expenseName, amount, bank, type, status, fundName, budgetYear, budgetMonth, recordDate, updatedAt; immutable: ownerId, createdAt)
+//     delete: owner only (resource.data.ownerId == request.auth.uid)
+//   /salaries/{salaryId}
+//     get, list: owner only (resource.data.ownerId == request.auth.uid)
+//     create: authenticated owner with deterministic doc ID {uid}_{year}_{month}
+//     update: owner only (mutable: salaryAmount, updatedAt; immutable: ownerId, budgetYear, budgetMonth)
+//     delete: owner only (resource.data.ownerId == request.auth.uid)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function matchesYearMonth(recordDate, year, month) {
+      return (month < 10 && recordDate == string(year) + '-0' + string(month) + '-01')
+        || (month >= 10 && recordDate == string(year) + '-' + string(month) + '-01');
+    }
+
+    function isValidRecordType(val) {
+      return val is string
+        && (val == 'Expense' || val == 'Investment' || val == 'Loan Payment' || val == 'Loan Repayment');
+    }
+
+    function isValidRecordStatus(val) {
+      return val is string
+        && (val == 'Done' || val == 'Auto' || val == 'Pending' || val == 'NA');
+    }
+
+    function isValidFinancialRecord(data) {
+      return hasRequiredFields([
+          'ownerId', 'expenseName', 'amount', 'bank', 'type', 'status',
+          'fundName', 'budgetYear', 'budgetMonth', 'recordDate', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'expenseName', 'amount', 'bank', 'type', 'status',
+          'fundName', 'budgetYear', 'budgetMonth', 'recordDate', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.expenseName is string && data.expenseName.size() >= 1 && data.expenseName.size() <= 120
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000
+        && data.bank is string && data.bank.size() <= 60
+        && isValidRecordType(data.type)
+        && isValidRecordStatus(data.status)
+        && data.fundName is string && data.fundName.size() <= 120
+        && data.budgetYear is int && data.budgetYear >= 2000 && data.budgetYear <= 2100
+        && data.budgetMonth is int && data.budgetMonth >= 1 && data.budgetMonth <= 12
+        && data.recordDate is string
+        && data.recordDate.matches('^[0-9]{4}-(0[1-9]|1[0-2])-01$')
+        && matchesYearMonth(data.recordDate, data.budgetYear, data.budgetMonth)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMonthlySalary(data, salaryId) {
+      return hasRequiredFields([
+          'ownerId', 'budgetYear', 'budgetMonth', 'salaryAmount', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'budgetYear', 'budgetMonth', 'salaryAmount', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.budgetYear is int && data.budgetYear >= 2000 && data.budgetYear <= 2100
+        && data.budgetMonth is int && data.budgetMonth >= 1 && data.budgetMonth <= 12
+        && salaryId == data.ownerId + '_' + string(data.budgetYear) + '_' + string(data.budgetMonth)
+        && data.salaryAmount is number && data.salaryAmount >= 0 && data.salaryAmount <= 1000000000
+        && data.updatedAt is timestamp;
+    }
+
+    match /records/{recordId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidFinancialRecord(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidFinancialRecord(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /salaries/{salaryId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidMonthlySalary(request.resource.data, salaryId)
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidMonthlySalary(request.resource.data, salaryId)
+        && areImmutableFieldsUnchanged(['ownerId', 'budgetYear', 'budgetMonth'])
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
